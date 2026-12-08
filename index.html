@@ -650,7 +650,7 @@ function vInicio(m) {
       <div class="card stack"><h2>Comece por aqui</h2>
         <div class="list">
           <div class="row" style="justify-content:space-between"><div><b>Revisar erros</b><div class="small muted">Repetição espaçada: 1, 3, 7, 15 e 30 dias.</div></div><a class="btn sm ${due ? "mark" : ""}" href="#revisao">${due ? `Revisar ${due}` : "Abrir"}</a></div>
-          <div class="row" style="justify-content:space-between"><div><b>Cadernos de questões</b><div class="small muted">${(S.cadernos || []).length ? (S.cadernos || []).filter(c => cadStats(c).feitas < cadStats(c).total).length + " em andamento. Monte por disciplina, assunto e banca." : "Monte por disciplina, assunto e banca e resolva no seu ritmo."}</div></div><a class="btn sm" href="#cadernos">Abrir</a></div>
+          <div class="row" style="justify-content:space-between"><div><b>Cadernos de questões</b><div class="small muted">${(S.cadernos || []).length ? (S.cadernos || []).filter(c => cadStats(c).feitas < cadStats(c).total).length + " em andamento. Monte por disciplina, assunto e banca." : "Monte por disciplina, assunto, banca, órgão e ano e resolva no seu ritmo."}</div></div><a class="btn sm" href="#cadernos">Abrir</a></div>
           <div class="row" style="justify-content:space-between"><div><b>Simulado rápido</b><div class="small muted">10 questões, cronômetro e nota no padrão CEBRASPE.</div></div><button class="btn sm" id="qsim">Começar</button></div>
           <div class="row" style="justify-content:space-between"><div><b>Caderno de erros</b><div class="small muted">${erradas} questões com último resultado errado.</div></div><button class="btn sm" id="qerr" ${erradas ? "" : "disabled"}>Resolver</button></div>
           ${isAdmin() ? `<div class="row" style="justify-content:space-between"><div><b>Lei seca em questões</b><div class="small muted">Envie um PDF ou DOCX da legislação e gere questões para o banco geral.</div></div><a class="btn sm" href="#legislacao">Enviar</a></div>` : `<div class="row" style="justify-content:space-between"><div><b>Questões inéditas</b><div class="small muted">Resolva as que você ainda não viu.</div></div><button class="btn sm" id="qine">Resolver</button></div>`}
@@ -668,11 +668,11 @@ function discBars(st, max) {
 }
 
 /* ---------------- Tela: Questões ---------------- */
-const practice = { filtro: { disc: "", ass: "", banca: "", origem: "", tipo: "", status: "", busca: "", doc: "" }, list: null, i: 0 };
+const practice = { filtro: { disc: "", ass: "", banca: "", orgao: "", ano: "", origem: "", tipo: "", status: "", busca: "", doc: "" }, list: null, i: 0 };
 const uniq = k => [...new Set(S.questions.map(q => q[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 function filtrar(f) {
   const b = (f.busca || "").toLowerCase();
-  return S.questions.filter(q => (!f.disc || q.disciplina === f.disc) && (!f.ass || q.assunto === f.ass) && (!f.banca || q.banca === f.banca) && (!f.origem || q.origem === f.origem) && (!f.tipo || q.tipo === f.tipo) && (!f.doc || q.docId === f.doc)
+  return S.questions.filter(q => (!f.disc || q.disciplina === f.disc) && (!f.ass || q.assunto === f.ass) && (!f.banca || q.banca === f.banca) && (!f.orgao || q.orgao === f.orgao) && (!f.ano || String(q.ano) === String(f.ano)) && (!f.origem || q.origem === f.origem) && (!f.tipo || q.tipo === f.tipo) && (!f.doc || q.docId === f.doc)
     && (!b || (q.enunciado + " " + (q.alternativas || []).join(" ") + " " + (q.assunto || "")).toLowerCase().includes(b))
     && (!f.status || (f.status === "ineditas" ? !S.answers[q.id] : f.status === "erradas" ? (lastAns(q.id) && !lastAns(q.id).ok) : f.status === "marcadas" ? S.flags[q.id] : f.status === "acertadas" ? (lastAns(q.id) && lastAns(q.id).ok) : true)));
 }
@@ -684,6 +684,8 @@ function vQuestoes(m) {
       ${sel("fd", "Disciplina", uniq("disciplina").map(x => [x, x]), f.disc)}
       ${sel("fa", "Assunto", [...new Set(S.questions.filter(q => !f.disc || q.disciplina === f.disc).map(q => q.assunto).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })).map(x => [x, x]), f.ass)}
       ${sel("fb", "Banca", uniq("banca").map(x => [x, x]), f.banca)}
+      ${sel("forg", "Órgão", uniq("orgao").map(x => [x, x]), f.orgao)}
+      ${sel("fano", "Ano", [...new Set(S.questions.map(q => String(q.ano || "")).filter(Boolean))].sort((a, b) => b.localeCompare(a, "pt-BR", { numeric: true })).map(x => [x, x]), f.ano)}
       ${sel("fo", "Origem", [["concurso", "Provas anteriores"], ["gerada", "Geradas da legislação"], ["propria", "Cadastradas"], ["modelo", "Questões-modelo"]], f.origem)}
       ${sel("ft", "Tipo", [["CE", "Certo/Errado"], ["ME", "Múltipla escolha"]], f.tipo)}
       ${sel("fs", "Situação", [["ineditas", "Não resolvidas"], ["erradas", "Errei"], ["acertadas", "Acertei"], ["marcadas", "Marcadas"]], f.status)}
@@ -694,10 +696,10 @@ function vQuestoes(m) {
     <div class="card timerbar" id="pcbar"></div>
     <div id="qhost" style="margin-top:14px"></div>
     <div class="row" id="qnav" style="margin-top:12px;justify-content:space-between"></div>`;
-  const read = () => { practice.filtro = { disc: $("#fd").value, ass: $("#fa").value, banca: $("#fb").value, origem: $("#fo").value, tipo: $("#ft").value, status: $("#fs").value, busca: $("#fq").value.trim(), doc: $("#fdoc") ? $("#fdoc").value : "" }; };
+  const read = () => { practice.filtro = { disc: $("#fd").value, ass: $("#fa").value, banca: $("#fb").value, orgao: $("#forg").value, ano: $("#fano").value, origem: $("#fo").value, tipo: $("#ft").value, status: $("#fs").value, busca: $("#fq").value.trim(), doc: $("#fdoc") ? $("#fdoc").value : "" }; };
   $("#fgo").onclick = () => { read(); practice.list = null; practice.i = 0; vQuestoes(m); };
   $("#fq").onkeydown = e => { if (e.key === "Enter") $("#fgo").click(); };
-  $("#fclr").onclick = () => { practice.filtro = { disc: "", ass: "", banca: "", origem: "", tipo: "", status: "", busca: "", doc: "" }; practice.list = null; practice.i = 0; vQuestoes(m); };
+  $("#fclr").onclick = () => { practice.filtro = { disc: "", ass: "", banca: "", orgao: "", ano: "", origem: "", tipo: "", status: "", busca: "", doc: "" }; practice.list = null; practice.i = 0; vQuestoes(m); };
   $("#fd").onchange = () => { read(); practice.filtro.ass = ""; vQuestoes(m); };
   if ($("#novaq")) $("#novaq").onclick = () => editQuestion(null, () => { practice.list = null; vQuestoes(m); });
   if (!practice.list) { practice.list = shuffleIf(filtrar(practice.filtro)).map(q => q.id); practice.i = 0; practice.relogio = null; }
@@ -784,14 +786,14 @@ function editQuestion(q, done) {
    Caderno = conjunto salvo de questões montado por filtros (estilo TecConcursos).
    Fica em S.cadernos (tabela estado, só do aluno). */
 const FAROL_URL = () => CFG.farolUrl || "https://fdahmsb-prog.github.io/farol-da-aprovacao/";
-const cadNovoFiltro = () => ({ nome: "", disc: "", ass: "", banca: "", ano: "", origem: "", tipo: "", status: "", n: 30, ordem: "aleatoria" });
+const cadNovoFiltro = () => ({ nome: "", disc: "", ass: "", banca: "", ano: "", orgao: "", cargo: "", origem: "", tipo: "", status: "", n: 30, ordem: "aleatoria" });
 let CADF = cadNovoFiltro(); let CADA = null; // caderno aberto
 const uniqWhere = (k, f) => [...new Set(S.questions.filter(f).map(q => q[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), "pt-BR", { numeric: true }));
 function cadPool(f) {
-  return S.questions.filter(q => (!f.disc || q.disciplina === f.disc) && (!f.ass || q.assunto === f.ass) && (!f.banca || q.banca === f.banca) && (!f.ano || String(q.ano) === String(f.ano)) && (!f.origem || q.origem === f.origem) && (!f.tipo || q.tipo === f.tipo)
+  return S.questions.filter(q => (!f.disc || q.disciplina === f.disc) && (!f.ass || q.assunto === f.ass) && (!f.banca || q.banca === f.banca) && (!f.ano || String(q.ano) === String(f.ano)) && (!f.orgao || q.orgao === f.orgao) && (!f.cargo || q.cargo === f.cargo) && (!f.origem || q.origem === f.origem) && (!f.tipo || q.tipo === f.tipo)
     && (!f.status || (f.status === "ineditas" ? !S.answers[q.id] : f.status === "erradas" ? (lastAns(q.id) && !lastAns(q.id).ok) : f.status === "marcadas" ? S.flags[q.id] : true)));
 }
-function cadResumoFiltro(f) { return [f.disc || "Todas as disciplinas", f.ass, f.banca, f.ano, { concurso: "Provas anteriores", gerada: "Geradas da legislação", propria: "Cadastradas", modelo: "Questões-modelo" }[f.origem], { CE: "Certo/Errado", ME: "Múltipla escolha" }[f.tipo], { ineditas: "Não resolvidas", erradas: "Que errei", marcadas: "Marcadas" }[f.status]].filter(Boolean).join(" · "); }
+function cadResumoFiltro(f) { return [f.disc || "Todas as disciplinas", f.ass, f.banca, f.orgao, f.cargo, f.ano, { concurso: "Provas anteriores", gerada: "Geradas da legislação", propria: "Cadastradas", modelo: "Questões-modelo" }[f.origem], { CE: "Certo/Errado", ME: "Múltipla escolha" }[f.tipo], { ineditas: "Não resolvidas", erradas: "Que errei", marcadas: "Marcadas" }[f.status]].filter(Boolean).join(" · "); }
 function cadStats(c) { const ids = c.ids.filter(id => qById(id)); let feitas = 0, ok = 0, ms = 0; ids.forEach(id => { const r = c.resp[id]; if (r) { feitas++; if (r.ok) ok++; ms += r.d || 0; } }); return { total: ids.length, feitas, ok, ms }; }
 function cadSalvar() { S.cadernos = S.cadernos || []; save(); }
 function cadCriar(f, ids, nome) { const c = { id: uid(), nome: (nome || f.nome || "").trim() || ("Caderno " + ((S.cadernos || []).length + 1)), criado: Date.now(), filtros: { ...f }, ids, resp: {}, i: 0, enviados: [] }; (S.cadernos = S.cadernos || []).unshift(c); cadSalvar(); return c; }
@@ -817,7 +819,9 @@ function vCadernos(m) {
   CADA = null; const f = CADF; const cads = S.cadernos || [];
   const sel = (id, label, opts, val, todos = "Todas") => `<label class="f" for="${id}">${label}<select id="${id}"><option value="">${todos}</option>${opts.map(o => `<option value="${esc(o[0])}" ${String(val) === String(o[0]) ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label>`;
   const assuntos = uniqWhere("assunto", q => !f.disc || q.disciplina === f.disc);
-  const anos = uniqWhere("ano", () => true);
+  const anos = uniqWhere("ano", q => !f.orgao || q.orgao === f.orgao).sort((a, b) => String(b).localeCompare(String(a), "pt-BR", { numeric: true }));
+  const orgaos = uniqWhere("orgao", q => !f.banca || q.banca === f.banca);
+  const cargos = uniqWhere("cargo", q => (!f.orgao || q.orgao === f.orgao) && (!f.ano || String(q.ano) === String(f.ano)));
   const disp = cadPool(f).length;
   m.innerHTML = `<div class="head"><div><h1>Cadernos de questões</h1><p>Monte um caderno com os filtros que quiser, resolva no seu ritmo e volte de onde parou.</p></div></div>
     <div class="card stack"><h2>Novo caderno</h2>
@@ -826,6 +830,8 @@ function vCadernos(m) {
         ${sel("cf-disc", "Disciplina", uniq("disciplina").map(x => [x, x]), f.disc)}
         ${sel("cf-ass", "Assunto", assuntos.map(x => [x, x]), f.ass, "Todos")}
         ${sel("cf-banca", "Banca", uniq("banca").map(x => [x, x]), f.banca)}
+        ${sel("cf-orgao", "Órgão", orgaos.map(x => [x, x]), f.orgao, "Todos")}
+        ${sel("cf-cargo", "Cargo", cargos.map(x => [x, x]), f.cargo, "Todos")}
         ${sel("cf-ano", "Ano", anos.map(x => [x, x]), f.ano, "Todos")}
         ${sel("cf-origem", "Origem", [["concurso", "Provas anteriores"], ["gerada", "Geradas da legislação"], ["propria", "Cadastradas"], ["modelo", "Questões-modelo"]], f.origem)}
         ${sel("cf-tipo", "Tipo", [["CE", "Certo/Errado"], ["ME", "Múltipla escolha"]], f.tipo, "Todos")}
@@ -840,14 +846,14 @@ function vCadernos(m) {
         <div><div class="bar"><i style="width:${s.total ? pct(s.feitas, s.total) : 0}%"></i></div><div class="small muted" style="margin-top:6px;font-variant-numeric:tabular-nums">${s.feitas} de ${s.total} resolvidas${s.feitas ? ` · <b style="color:${p >= 70 ? "var(--ok)" : p >= 50 ? "var(--ink)" : "var(--bad)"}">${p}% de acerto</b> · ${fmtT(s.ms)}` : ""}</div></div>
         <div class="row"><button class="btn sm pri" data-cad="${c.id}">${fim ? "Ver resultado" : s.feitas ? "Continuar" : "Resolver"}</button>${s.feitas - s.ok > 0 ? `<button class="btn sm" data-caderr="${c.id}">Refazer as ${s.feitas - s.ok} erradas</button>` : ""}<button class="btn sm ghost" data-cadfarol="${c.id}" title="Lança as questões resolvidas no Farol da Aprovação">Enviar ao Farol</button><button class="btn sm ghost" data-cadlink="${c.id}">Copiar link</button><button class="btn sm ghost danger" data-caddel="${c.id}">Excluir</button></div>
       </div>`; }).join("")}</div>` : `<div class="card empty">Você ainda não tem cadernos. Escolha os filtros acima e clique em Criar caderno.</div>`}</div>`;
-  const ler = () => { CADF = { nome: $("#cf-nome").value, disc: $("#cf-disc").value, ass: $("#cf-ass").value, banca: $("#cf-banca").value, ano: $("#cf-ano").value, origem: $("#cf-origem").value, tipo: $("#cf-tipo").value, status: $("#cf-status").value, n: Math.max(1, Math.min(500, +$("#cf-n").value || 30)), ordem: $("#cf-ordem").value }; };
-  ["cf-disc", "cf-ass", "cf-banca", "cf-ano", "cf-origem", "cf-tipo", "cf-status", "cf-ordem"].forEach(id => $("#" + id).onchange = () => { ler(); if (id === "cf-disc") CADF.ass = ""; vCadernos(m); });
+  const ler = () => { CADF = { nome: $("#cf-nome").value, disc: $("#cf-disc").value, ass: $("#cf-ass").value, banca: $("#cf-banca").value, ano: $("#cf-ano").value, orgao: $("#cf-orgao").value, cargo: $("#cf-cargo").value, origem: $("#cf-origem").value, tipo: $("#cf-tipo").value, status: $("#cf-status").value, n: Math.max(1, Math.min(500, +$("#cf-n").value || 30)), ordem: $("#cf-ordem").value }; };
+  ["cf-disc", "cf-ass", "cf-banca", "cf-orgao", "cf-cargo", "cf-ano", "cf-origem", "cf-tipo", "cf-status", "cf-ordem"].forEach(id => $("#" + id).onchange = () => { ler(); if (id === "cf-disc") CADF.ass = ""; if (id === "cf-orgao" || id === "cf-ano") CADF.cargo = ""; vCadernos(m); });
   $("#cf-n").onchange = () => { ler(); vCadernos(m); };
   $("#cf-clr").onclick = () => { CADF = cadNovoFiltro(); vCadernos(m); };
   $("#cf-go").onclick = () => {
     ler(); let pool = cadPool(CADF);
     pool = CADF.ordem === "aleatoria" ? shuffle(pool) : pool.sort((a, b) => CADF.ordem === "recentes" ? (b.criada || 0) - (a.criada || 0) : (a.criada || 0) - (b.criada || 0));
-    const nomeAuto = [CADF.disc || "Misto", CADF.ass, CADF.banca].filter(Boolean).join(" – ");
+    const nomeAuto = [CADF.disc || "Misto", CADF.ass, CADF.banca, CADF.orgao, CADF.ano].filter(Boolean).join(" – ");
     const c = cadCriar(CADF, pool.slice(0, CADF.n).map(q => q.id), CADF.nome || nomeAuto);
     CADF = cadNovoFiltro(); CADA = c.id; toast("Caderno criado com " + c.ids.length + " questões."); vCadernos(m); window.scrollTo(0, 0);
   };
