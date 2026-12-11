@@ -806,9 +806,18 @@ function enviarAoFarol({ tipo, nome, id, link, total, itens }) {
   itens.forEach(({ q, ok, d }) => { const k = (q.disciplina || "Sem disciplina") + "\u0000" + (q.assunto || ""); const g = grupos[k] = grupos[k] || { disciplina: q.disciplina || "Sem disciplina", assunto: q.assunto || "", questoes: 0, acertos: 0 }; g.questoes++; if (ok) g.acertos++; ms += d || 0; });
   const erros = itens.filter(x => !x.ok).slice(0, 20).map(({ q }) => ({ disciplina: q.disciplina || "", assunto: q.assunto || "", texto: String(q.enunciado || "").replace(/\s+/g, " ").slice(0, 220), link }));
   const pacote = { v: 1, origem: "Método Camocim", tipo, id, nome, total, minutos: Math.round(ms / 60000), link, data: new Date().toISOString().slice(0, 10), porDisc: Object.values(grupos), erros };
-  const url = FAROL_URL() + "?resultado=" + b64url(pacote) + "#hoje";
-  const w = window.open(url, "_blank");
-  if (w) { try { w.opener = null; } catch (e) {} } else location.href = url;
+  // Com login: grava o resultado na conta (tabela farol_eventos) e abre o Farol, que lança sozinho.
+  // Se a gravação falhar (tabela ainda não criada, sem internet), usa o link com o resultado, como antes.
+  const comLink = FAROL_URL() + "?resultado=" + b64url(pacote) + "#hoje";
+  const w = window.open("", "_blank"); // abre já, no clique, para o navegador não bloquear
+  if (w) { try { w.opener = null; } catch (e) {} }
+  const abrir = url => { if (w && !w.closed) { try { w.location.href = url; return; } catch (e) {} } location.href = url; };
+  (async () => {
+    let ok = false;
+    try { const { error } = await sb.from("farol_eventos").insert({ pacote, origem: "Método Camocim" }); ok = !error; } catch (e) { ok = false; }
+    if (ok) { toast("Resultado guardado na sua conta. O Farol vai pedir para lançar."); abrir(FAROL_URL() + "#hoje"); }
+    else abrir(comLink);
+  })();
   return true;
 }
 function vCadernos(m) {

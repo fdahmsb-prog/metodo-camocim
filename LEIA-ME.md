@@ -74,6 +74,13 @@ update public.profiles set role = 'admin', status = 'ativo' where email = 'seu-e
 - **Copiar link**: gera um link que abre o caderno direto (só funciona na conta de quem criou).
 - A tela Questões ganhou o filtro **Assunto**.
 
+## Farol da Aprovação com a mesma conta (novo, dez/2026)
+
+1. No Supabase, **SQL Editor → New query**, cole todo o `supabase/farol.sql` e clique em **Run** (cria as tabelas `farol_dados` e `farol_eventos`).
+2. Em **Authentication → URL Configuration → Redirect URLs**, acrescente `https://fdahmsb-prog.github.io/farol-da-aprovacao/**` (para os links de confirmação de e-mail e de nova senha abrirem no Farol).
+3. O botão **Enviar ao Farol** passa a gravar o resultado na conta do aluno; o Farol lança na próxima abertura. Se a tabela não existir, continua funcionando pelo link.
+4. A liberação e a validade do aluno (Administração) valem também para o Farol.
+
 ## Como funciona a venda (por enquanto, sem pagamento automático)
 
 1. O aluno cria a conta e fica **Aguardando liberação**. A tela mostra o seu contato.
